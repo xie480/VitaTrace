@@ -1,0 +1,4 @@
+interface:
+  display_name: "VitaTrace · 生息"
+  short_description: "在私密环境记录健康变化，确认报告摘录，按授权跟进未解决的不适"
+  default_prompt: "请用 $vitatrace 帮我了解怎样私密建档，先说明用途和可选方式。"

@@ -15,7 +15,7 @@ from vault import encode, require, transact
 
 MAX_BYTES = 131072
 FIELDS = {
-    "init": "consent zone", "status": "", "finish": "confirm", "list": "",
+    "init": "consent zone", "status": "", "recall": "", "finish": "confirm", "list": "",
     "preview": "provided items text", "confirm": "confirm item token",
     "add": "kind value day evidence level source", "follow": "target value at day evidence state level resolved_confirmed",
     "edit": "target value at day state level confirm resolved_confirmed", "delete": "target confirm",
@@ -62,6 +62,19 @@ def handle(db, req, now, key):
             require(dry is True and simulated.tzinfo is not None)
             local = simulated.astimezone(zone(cfg["zone"]))
         return tick(db, cfg, local, dry)
+    if op == "recall":
+        require(cfg["stage"] == "ready", "complete_first")
+        if not cfg["active"]:
+            return {"target": None}
+        row = db.execute("""SELECT f.id,f.value FROM prompts p JOIN facts f ON f.id=p.target
+                         WHERE p.day=?""", (today.isoformat(),)).fetchone()
+        if not row:
+            return {"target": None}
+        last = db.execute("""SELECT day,state,level FROM facts WHERE parent=?
+                          ORDER BY day DESC,occurred DESC,id DESC LIMIT 1""", (row["id"],)).fetchone()
+        if last and (last["state"] == "resolved" or last["day"] == today.isoformat()):
+            return {"target": None}
+        return {"target": row["id"], "symptom": row["value"], "last": dict(last) if last else None}
     if op == "list":
         return {"facts": facts(db)}
     if op == "preview":

@@ -130,9 +130,11 @@ class Synthetic(unittest.TestCase):
         self.clock = "2026-11-01T05:35:00+00:00"
         self.assertTrue(self.call("tick")["due"])
         self.assertIn("牙痛", self.call("tick", dry_run=False)["private_question"])
+        self.assertEqual(self.call("recall")["symptom"], "牙痛")
         self.clock = "2026-11-01T06:35:00+00:00"
         self.assertFalse(self.call("tick", dry_run=False)["deliver"])
         self.call("pause")
+        self.assertIsNone(self.call("recall")["target"])
         self.clock = "2026-11-03T06:35:00+00:00"
         self.assertFalse(self.call("tick")["due"])
         self.call("resume", authorize=True)
