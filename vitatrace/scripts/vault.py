@@ -11,7 +11,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 NONCE_BYTES = 12
-VERSION = 2
+VERSION = 3
 MIGRATIONS = (
     (
         "CREATE TABLE settings(data TEXT NOT NULL)",
@@ -23,6 +23,7 @@ MIGRATIONS = (
         "CREATE TABLE events(id TEXT PRIMARY KEY,digest TEXT NOT NULL)",
     ),
     ("CREATE TABLE prompts(day TEXT PRIMARY KEY,issued TEXT NOT NULL,target INTEGER)",),
+    ("ALTER TABLE facts ADD COLUMN occurred TEXT",),
 )
 
 

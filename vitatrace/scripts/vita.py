@@ -17,8 +17,8 @@ MAX_BYTES = 131072
 FIELDS = {
     "init": "consent zone", "status": "", "finish": "confirm", "list": "",
     "preview": "provided items text", "confirm": "confirm item token",
-    "add": "kind value day evidence level source", "follow": "target value day evidence state level resolved_confirmed",
-    "edit": "target value day state level confirm resolved_confirmed", "delete": "target confirm",
+    "add": "kind value day evidence level source", "follow": "target value at day evidence state level resolved_confirmed",
+    "edit": "target value at day state level confirm resolved_confirmed", "delete": "target confirm",
     "schedule": "time every authorize zone", "pause": "", "resume": "authorize", "stop": "",
     "tick": "dry_run at", "report": "period end", "backup": "confirm",
     "restore": "backup consent confirm", "export": "confirm", "erase": "confirm",
@@ -89,6 +89,7 @@ def handle(db, req, now, key):
             cfg.update(time=req["time"], every=every, zone=req.get("zone", cfg["zone"]))
         require("time" in cfg, "schedule_required")
         anchor = now.astimezone(zone(cfg["zone"])).date()
+        cfg.pop("paused_at", None)
         cfg.update(active=True, anchor=anchor.isoformat(), authorized_at=stamp)
     db.execute("UPDATE settings SET data=?", (json.dumps(cfg),))
     return {"stage": cfg["stage"], "active": cfg["active"]}

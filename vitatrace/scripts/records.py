@@ -65,7 +65,7 @@ def preview(req, key, today, generation):
 
 def facts(db):
     """按发生日与录入顺序返回当前档案的有效记录。"""
-    return [dict(row) for row in db.execute("SELECT * FROM facts ORDER BY day,id")]
+    return [dict(row) for row in db.execute("SELECT * FROM facts ORDER BY day,parent IS NOT NULL,occurred,id")]
 
 
 def episodes(rows):
@@ -88,10 +88,23 @@ def existing(db, target):
     return dict(row)
 
 
+def follow_time(db, req, parent, day, current_id=0):
+    """校验同日随访的本地时刻。补录排序不明时要求核对先后。"""
+    at = req.get("at")
+    if at is not None:
+        require(re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", at))
+    previous = db.execute("SELECT occurred FROM facts WHERE parent=? AND day=? AND id<>?",
+                          (parent, day, current_id)).fetchall()
+    if previous and ("day" in req or at or any(r[0] for r in previous)):
+        require(at and all(r[0] and r[0] != at for r in previous), "clarify_order")
+    return at
+
+
 def record(db, req, today, stamp, key, config):
     """校验自述、附件确认或随访并返回新增 ID，模糊回复不关闭事项。"""
     op = req["op"]
     parent = None
+    occurred = None
     state = None
     level = req.get("level")
     require(level is None or type(level) is int and 0 <= level <= 10)
@@ -124,15 +137,16 @@ def record(db, req, today, stamp, key, config):
         parent = req["target"]
         root = existing(db, parent)
         require(root["kind"] == "symptom" and (not root["day"] or item["day"] >= root["day"]))
+        occurred = follow_time(db, req, parent, item["day"])
         state = req.get("state", "unknown")
         require(state in STATES)
         if state == "resolved":
             require(req.get("resolved_confirmed") is True, "resolution_required")
     else:
         require(level is None)
-    cursor = db.execute("""INSERT INTO facts(kind,value,source,evidence,day,created,parent,state,level)
-        VALUES(:kind,:value,:source,:evidence,:day,:created,:parent,:state,:level)""",
-                        dict(item, created=stamp, parent=parent, state=state, level=level))
+    cursor = db.execute("""INSERT INTO facts(kind,value,source,evidence,day,created,parent,state,level,occurred)
+        VALUES(:kind,:value,:source,:evidence,:day,:created,:parent,:state,:level,:occurred)""",
+                        dict(item, created=stamp, parent=parent, state=state, level=level, occurred=occurred))
     return {"id": cursor.lastrowid, "state": state}
 
 
@@ -156,11 +170,18 @@ def revise(db, req, today, stamp):
     if row["kind"] == "symptom" and day:
         require(not db.execute("SELECT 1 FROM facts WHERE parent=? AND day<?", (row["id"], day)).fetchone())
     state = row["state"]
+    occurred = row["occurred"]
     if row["parent"]:
-        state = req.get("state", "unknown")
-        require(state in STATES and (state != "resolved" or req.get("resolved_confirmed") is True))
+        if "at" in req or day != row["day"]:
+            occurred = follow_time(db, req, row["parent"], day, row["id"])
+        state = req.get("state", row["state"])
+        require(state in STATES)
+        if state == "resolved" and state != row["state"]:
+            require(req.get("resolved_confirmed") is True, "resolution_required")
+    else:
+        require("state" not in req and "at" not in req)
     level = req.get("level", row["level"])
     require(level is None or state and type(level) is int and 0 <= level <= 10)
     db.execute("""UPDATE facts SET value=?,evidence=?,source='correction',day=?,edited=?,
-               state=?,level=? WHERE id=?""", (value, value, day, stamp, state, level, row["id"]))
+               state=?,level=?,occurred=? WHERE id=?""", (value, value, day, stamp, state, level, occurred, row["id"]))
     return {"updated": row["id"]}
