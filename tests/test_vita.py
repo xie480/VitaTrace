@@ -251,3 +251,35 @@ class Synthetic(unittest.TestCase):
         self.call("follow", target=1, value="不痛", state="resolved", resolved_confirmed=True)
         self.call("edit", target=2, value="不痛了", confirm=True)
         self.assertFalse(self.call("report")["pending"])
+
+    def test_dots_bridge(self):
+        """独立运行 Dots 入口，条件满足时只返回无病情提醒。"""
+        from datetime import UTC
+        self.clock = datetime.now(UTC).isoformat()
+        self.ready()
+        self.call("add", kind="symptom", value="PRIVATE", day="2020-01-01")
+        self.call("schedule", time=self.clock[11:16], authorize=True)
+        for option, expected in (("--dry-run", "due"), ("--claim", "今天方便聊两句吗？"), ("--claim", "")):
+            result = subprocess.run([sys.executable, "-B", str(SCRIPTS / "dots.py"), option],
+                                    capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stderr, b"")
+            self.assertEqual(result.stdout.decode().strip(), expected)
+
+    def test_document_and_limits(self):
+        """医生摘录需逐项核对，失效事件、越权时间模拟与未确认删除被拒绝。"""
+        self.ready()
+        item = dict(kind="exam", source="doctor", day=None, evidence="合成文书第1页", value="样例")
+        choice = self.call("preview", provided=True, items=[item])["choices"][0]
+        self.call("confirm", confirm=True, **choice)
+        self.assertEqual(self.call("list")["facts"][0]["source"], "doctor")
+        with self.assertRaises(ValueError):
+            self.call("erase", confirm=True)
+        with self.assertRaises(ValueError):
+            self.call("delete", target=1, confirm=False)
+        with self.assertRaises(ValueError):
+            self.call("tick", dry_run=False, at="2099-01-01T00:00:00Z")
+        self.call("erase", confirm="case")
+        self.ready()
+        with self.assertRaises(ValueError):
+            self.call("confirm", confirm=True, **choice)
