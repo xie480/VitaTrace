@@ -1,0 +1,2 @@
+cryptography>=43
+tzdata>=2024.1

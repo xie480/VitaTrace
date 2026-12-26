@@ -1,0 +1,13 @@
+.codex/
+doc/
+__pycache__/
+*.pyc
+.env*
+*.db*
+*.sqlite*
+*.vt
+*.key
+.venv/
+data/
+backups/
+*.log
