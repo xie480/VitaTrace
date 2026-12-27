@@ -1,30 +1,105 @@
-# VitaTrace · 生息
+<p align="center">
+  <img src="assets/vitatrace.png" width="144" height="144" alt="生息标志，两片叶子组成字母 V">
+</p>
 
-**让下一次关心接得上上一次。** 面向 Dots 的私人健康记录 Skill，支持中文对话、报告核对、持续随访和本地回顾。
+<h1 align="center">VitaTrace · 生息</h1>
 
-> 昨天你说牙疼，今天那颗牙还疼吗？
+<p align="center">
+  <strong>面向 Dots 的个人健康记录与随访助手</strong><br>
+  用对话记录每天的感受，在下一次问候时接着聊。
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#定时问询">定时问询</a> ·
+  <a href="#隐私与数据管理">隐私与数据管理</a> ·
+  <a href="vitatrace/references/protocol.md">命令参考</a>
+</p>
+
+## 生息如何跟进一次不适
+
+你可以从一句“今天牙疼”开始。生息会把你确认过的描述记入本机档案。开启定时问询后，下次进入私密对话时，它会优先问起还没解决的问题。
+
+> **生息**　昨天那颗牙，今天还疼吗？
 >
-> 轻多了，不过吃东西还有点疼。
+> **你**　好多了，就是吃东西时还有点疼。
 >
-> 那我记成“比昨天轻，吃东西时还疼”，先保留这件事。今天还有别的不舒服吗？
+> **生息**　我记成“比昨天轻，吃东西时还疼”，下次再问问这颗牙。这样记准确吗？
 
-在这个例子里，“轻多了”只记为减轻。用户确认不再疼时才结束跟进。没有回复的日子保持空白。
+这次变化会记为**减轻**。只有你明确确认不再疼，生息才会结束这次跟进。没回复的日子会标为情况未知。
 
-[对话规则](vitatrace/SKILL.md) · [完整命令与 Dots 接入](vitatrace/references/protocol.md) · [合成测试](tests/test_vita.py)
+| 使用场景 | 生息会怎么做 |
+| :--- | :--- |
+| 建立档案 | 从对话或脱敏报告开始，按需记录基础情况、病史、症状、用药、过敏和检查。任何一项都可以跳过。 |
+| 核对报告 | 逐项展示日期、摘录和出处，只保存你确认的内容。自述、医生文书和未核实摘录分别标注。 |
+| 持续随访 | 每次优先跟进一项不适，保留历次变化。当天已经记录感受时，跳过例行问询。 |
+| 回顾变化 | 查看日报、近 7 天或近 30 天的记录。摘要列出症状变化、记录编号、缺失天数和待随访事项。 |
 
-## 能做什么
+## 快速开始
 
-|想做的事|怎么做|
-|---|---|
-|第一次见面|先解释用途并征得同意。可先聊天、先给一份脱敏报告，或交替进行。基础信息、病史、症状、用药、过敏和检查均可跳过。|
-|核对报告|按项查看日期、证据和来源。确认哪一项才保存哪一项。支持带标签文本和宿主提供的结构化摘录。图片与扫描 PDF 需获准的本地识别能力。|
-|主动问候|完成建档后另行授权。按本地时区与间隔轮换未解决的问题。当天已记录就不再打扰。|
-|回看变化|日报、滚动 7 天和 30 天回顾列出记录编号、原话、变化次数、缺失天数和待跟进事项。|
-|掌握数据|可以更正、删除、导出、备份恢复、暂停、恢复或撤销问询。|
+### 1. 安装本地 Skill
 
-## 先用合成数据验证
+需要 Python 3.11 或更高版本，且内置 SQLite 支持 `serialize` 和 `deserialize`。以下示例使用 PowerShell 7。请在仓库根目录、供本地宿主使用的 Python 环境中运行。
 
-在仓库根目录用 PowerShell 7 和 Python 3.11+（需 SQLite serialize/deserialize 支持）。依赖装入专用 Python 环境。已具备依赖时跳过 pip。
+```powershell
+python -B -m pip install --no-cache-dir -r vitatrace/requirements.txt
+```
+
+将整个 [`vitatrace/`](vitatrace/) 目录复制到本地 Skills 目录，保留 `SKILL.md`、`scripts/` 和 `references/` 的相对位置。使用 Codex 默认目录时，入口应为 `~/.codex/skills/vitatrace/SKILL.md`。如已安装，可直接在新会话中试用。
+
+> 用 $vitatrace 介绍一下建档流程，先不要记录任何内容。
+
+### 2. 配置私密存储
+
+首次保存前，由可信的本地启动器向进程提供以下环境变量。请将密钥保存在凭据库中，避免写入对话、脚本或仓库。
+
+| 环境变量 | 配置要求 |
+| :--- | :--- |
+| `VITATRACE_HOME` | 已创建的私有目录绝对路径，位于 Git 仓库、公共目录和同步盘之外。 |
+| `VITATRACE_PROFILE` | 绑定当前成员的匿名代号。切换成员前确认目标档案。 |
+| `VITATRACE_KEY` | 随机生成的 32 字节密钥，以 64 个十六进制字符表示。与备份分开保管。 |
+
+如果暂时无法提供私密输入通道，可以先用[合成数据运行示例](#本地验证)。
+
+### 3. 完成首次建档
+
+同意保存后，先确认所在时区，再选择从对话、报告或两者结合开始。生息会在建档结束前回读待保存的内容。你可以纠正描述、跳过未知项，也可以下次继续。
+
+报告支持带标签的文本和结构化摘录。图片与扫描版 PDF 需要宿主提供经授权的本地识别能力。CLI 不会主动扫描文件或调用在线识别服务。
+
+## 定时问询
+
+**建档和定时问询分别授权。** 安装 Skill 或完成建档都不会自动发送消息。你可以指定当地时间和间隔，例如“每天晚上九点问问我，如果当天已经记过就不用问了”。
+
+1. **保存偏好**　确认时间、时区、间隔和接收渠道后，用 `schedule` 保存本地设置。
+2. **预演**　在已配置环境变量的 Skill 目录运行 `python -B scripts/dots.py --dry-run`。`due` 表示已到问询时间，`quiet` 表示本次保持静默。预演不占用当天的提醒名额。
+3. **注册计划**　确认宿主能在本机执行命令，且能在输出为空时保持静默。按[调度协议](vitatrace/references/protocol.md#dots-定时接入)配置 `--claim`，在 Scheduled 中核对接收者和下次执行时间。
+
+通知只显示“今天方便聊两句吗？”。进入私密会话后，`recall` 才读取当天要跟进的症状。离线后若在约定时间起 3 小时内恢复且没有跨日，可补问一次。当天领取后即使投递失败也不会重发。
+
+需要调整时，用 `pause` 暂停、`resume` 恢复或 `stop` 撤销，并同步修改宿主计划。CLI 不常驻后台。有关本机访问和计划管理，参见 [OpenAI 的 Dot 使用说明](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot)。
+
+## 隐私与数据管理
+
+生息的本地 CLI 在内存中处理 SQLite 业务数据，落盘前使用 AES-256-GCM 加密。一个可信账号可以管理多个档案，不同账号应使用独立目录和密钥。
+
+| 操作 | 数据如何变化 |
+| :--- | :--- |
+| 更正与删除 | `edit` 会标明本人更正。用 `delete` 删除一项症状时，其关联随访也会删除。 |
+| 导出与备份 | `export` 输出明文 JSON，仅交给可信的本地目的地。`backup` 生成加密的 `.vt` 文件。 |
+| 恢复 | `restore` 只写入空档案，需要原密钥和原档案代号。恢复后需重新授权问询。 |
+| 清空档案 | `erase` 清空当前档案。已有备份、历史导出、聊天记录和宿主计划需分别处理。 |
+
+> [!IMPORTANT]
+> 加密保护本地存储。聊天、终端日志和宿主进程可能接触明文。Windows 用户还需限制目录访问权限。请勿向未经授权的云端会话或有日志的命令行提供真实健康资料。
+
+### 医疗使用边界
+
+生息仅用于记录与沟通，不能诊断、开药、调整剂量或替代急救。关键词检查可能漏报和误报。安全提示参考 NHS 的[胸痛](https://www.nhs.uk/symptoms/chest-pain/)、[呼吸困难](https://www.nhs.uk/symptoms/shortness-of-breath/)与[牙痛](https://www.nhs.uk/symptoms/toothache/)，生活建议参考 [CDC 睡眠指南](https://www.cdc.gov/sleep/about/index.html)。运行时不联网。
+
+## 本地验证
+
+在仓库根目录打开独立的 PowerShell 7 会话。测试使用虚构记录、随机密钥和独立临时目录，无需配置真实档案。
 
 ```powershell
 $env:VITATRACE_TEST_ROOT = 'D:\Codex\VitaTrace-tests'
@@ -32,11 +107,13 @@ New-Item -ItemType Directory -Force $env:VITATRACE_TEST_ROOT | Out-Null
 $env:TEMP = $env:VITATRACE_TEST_ROOT
 $env:TMP = $env:TEMP
 $env:PYTHONUTF8 = '1'
-python -B -m pip install --no-cache-dir -r vitatrace/requirements.txt
 python -B -m unittest discover -s tests -v
 ```
 
-下面只用于演示，在独立 PowerShell 会话运行。密钥随会话丢失，切勿用于真实数据。示例只预演，没有发送渠道。
+<details>
+<summary>展开 CLI 示例 · 建档、记录牙痛、预演问询并生成日报</summary>
+
+接着在同一测试会话运行。以下密钥仅在当前会话有效，请勿用于真实档案。预演应返回 `due: true` 和 `deliver: false`，日报中应能看到牙痛仍待跟进。
 
 ```powershell
 $env:VITATRACE_HOME = (New-Item -ItemType Directory (Join-Path $env:VITATRACE_TEST_ROOT (New-Guid))).FullName
@@ -51,31 +128,27 @@ $cli = 'vitatrace/scripts/vita.py'
 '{"op":"report","profile":"demo","end":"2026-04-02"}' | python -B $cli
 ```
 
-## 交给 Dots
+</details>
 
-将仓库中的 `vitatrace/` 作为完整 Skill 安装至本地 Skills 目录。新会话先试“用 $vitatrace 解释怎样建档，先别记录”。[OpenAI 的 Dot 使用说明](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot)介绍了本机访问和 Scheduled。云端运行环境与本机权限需分别确认。
+**已验证**　Windows、Python 3.13.7、SQLite 3.50.4、cryptography 46.0.5、tzdata 2025.3。14 项[合成测试](tests/test_vita.py)通过，覆盖 CLI 端到端流程、并发去重、夏令时、迟到补录、附件确认、错误密钥、删改与损坏备份恢复。Skill 结构校验通过。
 
-1. 在本机可信启动器中配置 VITATRACE_HOME、VITATRACE_PROFILE 和 VITATRACE_KEY，见[协议](vitatrace/references/protocol.md)。密钥与备份分开保管。没有安全输入通道时仅使用合成数据。
-2. 完成 status → init → add 或 preview/confirm → finish。收到本人另行授权才执行 schedule。该命令只保存本地设置。
-3. 在安装目录用 `python -B scripts/dots.py --dry-run` 预演。具备本地执行与条件静默能力后，按协议注册 `--claim`。仅转发非空通用通知，私下接续用 recall。离线可在当天约定时间后 3 小时内补一次，跨天不补发。领取后发送失败也不重发。
-4. 在 Scheduled 核对任务，暂停用 pause，恢复用 resume，撤销用 stop，同步修改宿主任务。CLI 不在后台常驻，未配置宿主任务不会自动发送。
+**尚未验证**　真实医疗资料处理、OCR 精度、Dots 云端安装、后台唤醒和实际消息送达。
 
-## 隐私与医疗边界
+## 设计参考
 
-- 一个可信账号可管理多个匿名档案。SQLite 业务表在内存处理，磁盘使用 AES-256-GCM 认证加密快照。真实目录必须避开 Git、同步盘、公共路径和工具日志。Windows 由宿主限制目录 ACL，拥有同账号执行权限的进程仍可能看到密钥与明文。请勿把真实资料粘贴到有日志的命令行或未经授权的云端对话。
-- export 是私密明文，backup 是密文。restore 只写空档案，需原密钥，恢复后须重新授权。erase 不会清理独立备份、聊天或历史导出。具体参数与恢复检查见协议。
-- 用于记录与沟通，不能诊断、开药、调整剂量或替代急救。关键词检查可能漏报和误报。安全提示参考 NHS 的[胸痛](https://www.nhs.uk/symptoms/chest-pain/)、[呼吸困难](https://www.nhs.uk/symptoms/shortness-of-breath/)与[牙痛](https://www.nhs.uk/symptoms/toothache/)，生活建议参考 [CDC 睡眠指南](https://www.cdc.gov/sleep/about/index.html)。运行时不联网。
+生息的代码、协议和测试样本均独立编写。以下许可适用于各自的参考项目。
 
-## 验证记录
+- [MediWise](https://github.com/JuneYaooo/mediwise-health-suite) · [MIT](https://github.com/JuneYaooo/mediwise-health-suite/blob/HEAD/LICENSE)<br>
+  参考本地 SQLite 档案、附件确认和 [健康事项的随访生命周期](https://github.com/JuneYaooo/mediwise-health-suite/blob/af1f8d8cdff1545cb7e83516bcc3c1028e8dfff0/mediwise-health-tracker/scripts/health_memory.py)。
+- [Health Skill](https://github.com/googlarz/health-skill) · [MIT](https://github.com/googlarz/health-skill/blob/HEAD/LICENSE)<br>
+  参考[自然对话建档与日常问询](https://github.com/googlarz/health-skill/blob/HEAD/SKILL.md)。
+- [Tula](https://github.com/realactivity/tula) · [Apache-2.0](https://github.com/realactivity/tula/blob/HEAD/LICENSE)<br>
+  参考[私密工作区与渠道隔离](https://github.com/realactivity/tula/blob/3192a76c24fc83701a5e5394c02567e3af6cc659/docs/security-model.md)、每日摘要和长期变化。上游的 health-records 与 wren 保留 MIT 条款，商标另计。
 
-Windows / Python 3.13.7 / SQLite 3.50.4 / cryptography 46.0.5 / tzdata 2025.3。14 项合成测试通过，包含真实 CLI 子进程、并发、夏令时、迟到补录、签名确认、错钥、删改与损坏备份恢复。Skill 结构校验通过。未验证真实医疗资料、OCR 精度、云端安装、后台唤醒或消息送达。
+---
 
-## 设计参考与许可
-
-|项目|查阅内容与边界|独立实现|
-|---|---|---|
-|[MediWise](https://github.com/JuneYaooo/mediwise-health-suite) · [MIT](https://github.com/JuneYaooo/mediwise-health-suite/blob/HEAD/LICENSE)|README 的附件核对和本地 SQLite，[health_memory.py](https://github.com/JuneYaooo/mediwise-health-suite/blob/af1f8d8cdff1545cb7e83516bcc3c1028e8dfff0/mediwise-health-tracker/scripts/health_memory.py) 的到期、未解决和关闭条件|签名预览、症状根记录与多次随访|
-|[Health Skill](https://github.com/googlarz/health-skill) · [MIT](https://github.com/googlarz/health-skill/blob/HEAD/LICENSE)|README、[SKILL.md](https://github.com/googlarz/health-skill/blob/HEAD/SKILL.md) 的自然记录和 check-in|一次一问，含糊时核对对象，缺失不填|
-|[Tula](https://github.com/realactivity/tula) · [Apache-2.0](https://github.com/realactivity/tula/blob/HEAD/LICENSE)|README 的私密工作区、每日摘要与长期信号，[安全模型](https://github.com/realactivity/tula/blob/3192a76c24fc83701a5e5394c02567e3af6cc659/docs/security-model.md) 的渠道限制。上游声明 health-records 和 wren 保留 MIT 条款，商标另计|不接邮箱，通用提醒与私密回顾分离|
-
-逐份查阅 LICENSE，仅借鉴交互与数据组织方式。代码、协议、测试及虚构样本独立编写，未复制上游实现、病例、受限数据或品牌素材。
+<p align="center">
+  <a href="vitatrace/SKILL.md">对话规范</a> ·
+  <a href="vitatrace/references/protocol.md">CLI 与调度协议</a> ·
+  <a href="tests/test_vita.py">测试用例</a>
+</p>
