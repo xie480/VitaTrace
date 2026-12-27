@@ -147,6 +147,15 @@ $cli = 'vitatrace/scripts/vita.py'
 - [Tula](https://github.com/realactivity/tula) · [Apache-2.0](https://github.com/realactivity/tula/blob/HEAD/LICENSE)<br>
   参考[私密工作区与渠道隔离](https://github.com/realactivity/tula/blob/3192a76c24fc83701a5e5394c02567e3af6cc659/docs/security-model.md)、每日摘要和长期变化。上游的 health-records 与 wren 保留 MIT 条款，商标另计。
 
+## 许可与第三方依赖
+
+本项目的原创软件代码、文档和测试按 [MIT License](LICENSE) 发布。该许可不授予品牌标志、商标或第三方作品的授权。上文列出的设计参考仍适用各自的许可证。
+
+运行时依赖由用户单独安装，发行包不捆绑第三方依赖或真实健康数据：
+
+- [cryptography](https://github.com/pyca/cryptography/blob/main/LICENSE)：Apache-2.0 或 BSD-3-Clause 双重许可。
+- [tzdata](https://github.com/python/tzdata/blob/master/LICENSE)：Apache-2.0；其 IANA 时区数据依原始授权分发。
+
 ---
 
 <p align="center">
