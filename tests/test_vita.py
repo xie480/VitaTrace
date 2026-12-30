@@ -268,6 +268,89 @@ class Synthetic(unittest.TestCase):
             self.assertEqual(result.stderr, b"")
             self.assertEqual(result.stdout.decode().strip(), expected)
 
+    def test_lifestyle_independent_confirmed_history(self):
+        self.ready()
+        self.call("add", kind="daily", value="偶尔外卖")
+        self.assertEqual(self.call("lifestyle_get")["current"], [])
+        self.assertEqual(len(self.call("lifestyle_get")["missing"]), 16)
+        args = dict(items=[dict(field="exercise_frequency", value="合成每周两次"),
+                           dict(field="diet_preferences", value="SYNTHETIC-DIET")])
+        with self.assertRaises(ValueError):
+            self.call("lifestyle_set", **args)
+        result = self.call("lifestyle_set", **args, confirm=True, event="lifestyle-first")
+        self.assertEqual(len(result["saved"]), 2)
+        self.assertTrue(self.call("lifestyle_set", **args, confirm=True, event="lifestyle-first")["duplicate"])
+        with self.assertRaises(ValueError):
+            self.call("lifestyle_set", items=[dict(field="exercise_frequency", value="冲突")],
+                      confirm=True, event="lifestyle-first")
+        same = self.call("lifestyle_set", **args, confirm=True)
+        self.assertEqual(len(same["unchanged"]), 2)
+        self.call("lifestyle_set", confirm=True,
+                  items=[dict(field="exercise_frequency", value="以前每周一次", day="2026-10-28")])
+        data = self.call("lifestyle_get", history=True)
+        self.assertEqual(len(data["history"]), 3)
+        self.assertEqual(next(x for x in data["current"] if x["field"]=="exercise_frequency")["value"], "合成每周两次")
+        self.assertEqual(self.call("lifestyle_get", end="2026-10-29")["current"][0]["value"], "以前每周一次")
+        self.clock = "2026-10-31T09:00:00+00:00"
+        self.call("lifestyle_set", confirm=True, items=[dict(field="exercise_frequency", value="每周三次")])
+        self.assertEqual(self.call("report")["days"], 0)
+        self.assertEqual(self.call("report", period="week")["days"], 1)
+        self.assertIn("每周三次", self.call("report")["text"])
+        self.assertNotIn("每周三次", self.call("report", end="2026-10-30")["text"])
+        self.assertEqual(len(self.call("list")["facts"]), 1)
+        # 明文不落盘，且备份覆盖独立表。
+        token = self.call("backup", confirm=True)["backup"]
+        for path in self.home.iterdir():
+            self.assertNotIn(b"SYNTHETIC-DIET", path.read_bytes())
+        self.assertEqual(len(self.call("export", confirm=True)["lifestyle"]["history"]), 4)
+        with self.assertRaises(ValueError):
+            self.call("lifestyle_delete", field="exercise_frequency")
+        self.assertEqual(self.call("lifestyle_delete", field="exercise_frequency", confirm=True)["deleted"], 3)
+        self.assertEqual(len(self.call("lifestyle_get")["current"]), 1)
+        self.assertEqual(len(self.call("list")["facts"]), 1)
+        self.call("erase", confirm="case")
+        self.call("restore", backup=token, consent=True, confirm=True)
+        self.assertEqual(len(self.call("lifestyle_get", history=True)["history"]), 4)
+        self.assertEqual(len(self.call("list")["facts"]), 1)
+
+    def test_lifestyle_validation_and_atomicity(self):
+        self.ready()
+        valid = dict(field="water_intake", value="合成：约一升")
+        for bad in (dict(field="unknown", value="X"),dict(field="water_intake",value="另一个"),
+                    dict(field="sleep_duration", value=""),dict(field="sleep_duration", value="X",day="2030-01-01"),
+                    dict(field="sleep_duration",value="X",source="doctor"),
+                    dict(field="sleep_duration",value="X"*401)):
+            with self.assertRaises(ValueError):
+                self.call("lifestyle_set", confirm=True, items=[valid, bad])
+            self.assertEqual(self.call("lifestyle_get")["current"], [])
+        with self.assertRaises(ValueError):
+            self.call("lifestyle_get", history="true")
+        with self.assertRaises(ValueError):
+            self.call("lifestyle_delete", field="unknown", confirm=True)
+        self.call("lifestyle_set", confirm=True, items=[valid])
+        self.assertEqual(len(self.call("lifestyle_get")["current"]), 1)
+
+    def test_lifestyle_v3_encrypted_upgrade_and_cli(self):
+        # A real version-3 ciphertext with prior facts and schedule upgrades on next confirmed write.
+        import vault
+        with patch.object(vault, "VERSION", 3):
+            self.ready()
+            self.call("add", kind="symptom", value="旧合成症状")
+            self.call("schedule", time="20:00", authorize=True)
+        baseline = self.call("status")
+        self.assertTrue(baseline["active"])
+        self.assertEqual(self.call("lifestyle_get")["current"], [])
+        self.cli("lifestyle_set", items=[dict(field="sleep_duration", value="合成七小时")],
+                 confirm=True, event="lifestyle-cli", success=True)
+        current = self.cli("lifestyle_get")["result"]["current"]
+        self.assertEqual(current[0]["value"], "合成七小时")
+        self.assertTrue(self.call("status")["active"])
+        self.assertEqual(self.call("list")["facts"][0]["value"], "旧合成症状")
+        self.assertEqual(self.call("status"), baseline)
+        self.cli("lifestyle_set", success=False, items=[dict(field="sleep_duration", value="未确认")],
+                 event="not-confirmed")
+        self.assertEqual(self.cli("lifestyle_get")["result"]["current"][0]["value"], "合成七小时")
+
     def test_document_and_limits(self):
         """医生摘录需逐项核对，失效事件、越权时间模拟与未确认删除被拒绝。"""
         self.ready()

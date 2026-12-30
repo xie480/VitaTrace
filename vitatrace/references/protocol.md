@@ -25,6 +25,19 @@
 - edit 传 target、完整新 value、confirm=true，可改 day、level 及随访 state、at。只改文字保留状态，更正后标为本人更正，原文被替换。误分类先确认后删再重录。delete 传 target、confirm=true，删除根症状会一并删除全部随访，先展示范围。report 接受 period=day/week/month（截至 end 含当天滚动 1/7/30 天）。未指定 end 为当地今天。回顾用更正后的事实，不还原旧版本。
 - export 和 backup 均需 confirm=true。前者输出明文 JSON，须经用户明确要求后直接交给本地安全目的地，后者在专用目录生成随机代号.vt 密文。恢复前停止任务，使用空目录，拷入该 .vt，使用原密钥和档案代号，restore 传 backup 代号（不含扩展名）、confirm=true、consent=true。检查 status 和 list，无误后才考虑重新授权。损坏或错钥先保留现场，换已知良好的备份；不能找回遗失密钥。erase 需 confirm 等于完整档案代号，清空在线密文，保留空容器。历史备份、导出、聊天和宿主任务不随之消失，分别说明并经授权处理。停止全部使用时撤销宿主访问与调度。
 
+## 生活习惯画像（独立于症状及每日自述）
+
+- lifestyle_get 只读，默认返回截至本地今天的 current（每字段最新本人确认值、日期、来源）、missing（未知字段）；可选 end（YYYY-MM-DD）和 history=true（只在明确需要历史时使用）。画像随日周月 report 返回但不计入覆盖天数或症状状态。
+- lifestyle_set 需要 confirm=true、独立 event、items 数组（1–16 项），每项 field、value，另可 day（默认今天）、evidence（默认本人自述）。value 为最长 400 字的本人确认文本，保留单位/范围/不确定性。仅写长期习惯，偶发行为不自动转为长期画像；未知或拒答不填。字段唯一，整批原子验证；同日同字段同值去重；新值保留历史，以确认日期和录入顺序决定当前值，补录旧日不覆盖新日。
+- 字段：diet_preferences（口味与常吃食物）、meal_pattern（三餐规律）、water_intake（饮水量）、takeout_frequency（外卖频率）、food_restrictions（饮食禁忌）；exercise_types、exercise_frequency、exercise_duration、exercise_intensity（运动类型、频率、时长、强度）；sleep_bedtime、sleep_wake_time、sleep_duration、late_night_frequency（作息）；sitting_time、study_stress、outdoor_activity（日常状态）。
+- lifestyle_delete 需要 confirm=true、event 与 field，删除该字段的全部在线历史（旧密文备份不随之删除），不影响其它记录。export 仅在原有明确许可下也包含画像历史；现有加密备份自动覆盖新表，无需重新建档。
+
+合成请求示例：
+
+    {"op":"lifestyle_get","profile":"demo"}
+    {"op":"lifestyle_set","profile":"demo","event":"demo-habits-1","confirm":true,"items":[{"field":"exercise_frequency","value":"示例：每周两次"},{"field":"diet_preferences","value":"示例：清淡"}]}
+    {"op":"lifestyle_delete","profile":"demo","event":"demo-habits-delete","confirm":true,"field":"exercise_frequency"}
+
 ## Dots 定时接入
 
 1. 用户单独同意后执行 schedule，传 event、authorize=true、time（当地 HH:MM）、every（每隔几天，1–365，默认 1），可传新 zone。更改频率同命令，按当日重新起算。pause 暂停，resume 需 authorize=true 并从恢复日重新起算。stop 撤销配置，再开启需重新 schedule。上述更改都要 event。

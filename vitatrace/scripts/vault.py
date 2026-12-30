@@ -11,7 +11,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 NONCE_BYTES = 12
-VERSION = 3
+VERSION = 4
 MIGRATIONS = (
     (
         "CREATE TABLE settings(data TEXT NOT NULL)",
@@ -24,6 +24,10 @@ MIGRATIONS = (
     ),
     ("CREATE TABLE prompts(day TEXT PRIMARY KEY,issued TEXT NOT NULL,target INTEGER)",),
     ("ALTER TABLE facts ADD COLUMN occurred TEXT",),
+    ("""CREATE TABLE lifestyle(id INTEGER PRIMARY KEY AUTOINCREMENT,
+         field TEXT NOT NULL,value TEXT NOT NULL,evidence TEXT NOT NULL,
+         day TEXT NOT NULL,created TEXT NOT NULL,source TEXT NOT NULL)""",
+     "CREATE INDEX lifestyle_field_day ON lifestyle(field,day,id)"),
 )
 
 
@@ -128,7 +132,7 @@ def transact(request, handler, now):
 
         event = request.get("event")
         # 定时器按本地日去重，不接受宿主重放缓存的问询内容。
-        mutation = op not in {"status", "preview", "report", "export", "list", "tick", "restore"}
+        mutation = op not in {"status", "preview", "report", "export", "list", "tick", "restore", "lifestyle_get"}
         if mutation:
             require(isinstance(event, str) and re.fullmatch("[a-zA-Z0-9_.:-]{1,128}", event), "event_required")
             digest = signature(key, ["event", request])

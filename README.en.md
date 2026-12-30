@@ -33,6 +33,7 @@ The change is recorded as **improved**. VitaTrace closes this follow-up only whe
 | Scenario | What VitaTrace does |
 | :--- | :--- |
 | Create a profile | Start with a conversation or a de-identified report; record basic information, medical history, symptoms, medication, allergies, and tests as needed. Any item can be skipped. |
+| Lifestyle profile | Maintain 16 independently confirmed fields for diet, exercise, sleep and daily routines with dated history; unknowns remain blank, and existing profiles need not be recreated. |
 | Verify reports | Display dates, excerpts, and sources item by item; save only what you confirm. Distinguish self-reports, clinician documents, and unverified excerpts. |
 | Ongoing follow-up | Prioritize one symptom per check-in, retaining its historical changes. Skip routine check-ins if you have already recorded how you feel that day. |
 | Review trends | View daily reports or records over the last 7 or 30 days. Summaries include symptom changes, record IDs, missing days, and pending follow-ups. |

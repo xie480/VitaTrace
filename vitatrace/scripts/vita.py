@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from cryptography.exceptions import InvalidTag
 
 from care import alert, report, tick
+from lifestyle import delete_field, listing, set_profile
 from records import day_of, facts, preview, record, revise
 from vault import encode, require, transact
 
@@ -23,6 +24,8 @@ FIELDS = {
     "tick": "dry_run at", "report": "period end", "backup": "confirm",
     "restore": "backup consent confirm", "export": "confirm", "erase": "confirm",
     "safety": "text",
+    "lifestyle_get": "end history", "lifestyle_set": "items confirm",
+    "lifestyle_delete": "field confirm",
 }
 
 
@@ -49,10 +52,18 @@ def handle(db, req, now, key):
     today = local.date()
     if op == "status":
         return {k: v for k, v in cfg.items() if k != "generation"}
+    if op == "lifestyle_get":
+        end = day_of(req.get("end", today.isoformat()), today)
+        return listing(db, end, req.get("history", False))
+    if op == "lifestyle_set":
+        return set_profile(db, req, today, stamp)
+    if op == "lifestyle_delete":
+        return delete_field(db, req)
     if op == "export":
         require(req.get("confirm") is True, "confirmation_required")
         return {"settings": {k: v for k, v in cfg.items() if k != "generation"},
-                "facts": facts(db), "prompts": [dict(r) for r in db.execute("SELECT * FROM prompts")]}
+                "facts": facts(db), "prompts": [dict(r) for r in db.execute("SELECT * FROM prompts")],
+                "lifestyle": listing(db, today.isoformat(), True)}
     if op in {"edit", "delete"}:
         return revise(db, req, today, stamp)
     if op == "tick":

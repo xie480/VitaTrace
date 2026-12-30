@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import date, timedelta
 
 from records import STATES, episodes, facts
+from lifestyle import listing
 from vault import require
 
 WINDOW_MINUTES = 180
@@ -101,7 +102,15 @@ def report(db, end, period):
     else:
         summary = "目前只有当时的感受，没有足够的对照判断趋势。"
     lines.extend(["整体  " + summary, f"日常建议  条件允许时，尽量每天在相近时间入睡和起床。CDC {SLEEP}"])
+    habits = listing(db, stop)
+    # 画像快照属于长期背景，绝不计入当期自述覆盖或症状变化。
+    if habits["current"]:
+        lines.append("生活习惯画像（本人最近确认的长期背景，不是当日行为）：")
+        for item in habits["current"]:
+            lines.append(f"{item['category']} · {item['label']}：{item['value']}（{item['day']} 确认）")
+    lines.append(f"生活习惯画像：{len(habits['current'])} 项已有记录，{len(habits['missing'])} 项未知。")
     warning = alert(" ".join(r["value"] for r in entries))
     if warning:
         lines.insert(0, warning)
-    return dict(text="\n".join(lines), days=coverage, changes=dict(changes), pending=pending)
+    return dict(text="\n".join(lines), days=coverage, changes=dict(changes), pending=pending,
+                lifestyle=habits)
