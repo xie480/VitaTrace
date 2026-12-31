@@ -4,7 +4,7 @@
 
 <h1 align="center">VitaTrace · 生息</h1>
 
-<p align="center"><strong>简体中文</strong> | <a href="README.en.md">English</a></p>
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 
 <p align="center">
   <strong>面向 Dots 的个人健康记录与随访助手</strong><br>
